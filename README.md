@@ -1,0 +1,23 @@
+# Casino
+
+Run with Node.js 22.13 or newer. Install with `npm ci` and start with `npm start`. The server listens on port 8080 unless PORT is set. Railway can use `/health` for readiness.
+
+| Game | Route |
+| --- | --- |
+| Roulette | `/` |
+| Blackjack | `/?game=blackjack` |
+| Slots | `/?game=slots` |
+| Plinko | `/?game=plinko` |
+| Horse Racing | `/?game=racing` |
+
+The alternative path `/color-bet` accepts the same parameters. Default roulette gives the selected color a 40% chance. Use `/?mode=even` for equal chances or `/?mode=zero` for 47.5% red, 47.5% black and 5% green.
+
+Use the game buttons to switch games without resetting your play credits. Guests start with 100 credits. Test with `npm test` using system Chromium, CHROMIUM_EXECUTABLE, or a browser installed via `npx playwright install chromium`. Tests use a separate server with an in-memory database.
+
+## Casino accounts
+
+Use Node 22.13 or newer, a single Railway replica, and a persistent volume mounted at `/data`. Railway supplies `RAILWAY_VOLUME_MOUNT_PATH`. Set a strong, private `ADMIN_PASSWORD` in service variables and redeploy. For local use, set `POINTS_DB` to a writable SQLite file outside the checkout. Without storage and the admin secret, account requests are disabled. Use HTTPS in production. Back up the volume before changing storage.
+
+Create a nickname and unique password under Account. New accounts start at zero. The gear in the upper right of Plinko opens the admin sign-in. Select a player and add whole points. Close the panel to end admin access. Admin sessions expire after five minutes and player sessions after one hour. Reopen Account to refresh the balance.
+
+Only admin grants increase saved points. Players can spend points for temporary play credits one for one. Reloading or signing out ends play and discards unused play credits. Guest credits and game results cannot be deposited into an account. Points have no cash value.
