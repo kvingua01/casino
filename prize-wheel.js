@@ -2,8 +2,8 @@
 const prizeSectors = [
   {multiplier:0.2, weight:35, color:'#28599a'},
   {multiplier:2, weight:10, color:'#aa3669'},
-  {multiplier:0.5, weight:30, color:'#176d68'},
-  {multiplier:3, weight:7, color:'#993b16'},
+  {multiplier:0.5, weight:32, color:'#176d68'},
+  {multiplier:3, weight:5, color:'#993b16'},
   {multiplier:1.5, weight:18, color:'#6942a0'}
 ];
 function prizeAt(stop) {

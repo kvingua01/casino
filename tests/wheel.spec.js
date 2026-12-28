@@ -3,6 +3,7 @@ const prizeAt = require('../prize-wheel');
 
 test('wheel odds match the five sectors and partial losses',async ({page})=>{
   const stops = Array.from({length:100},(_,i)=>prizeAt(i));
+  expect(stops.reduce((sum, multiplier) => sum + multiplier * 10, 0)).toBe(850);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:360,height:780});
   await page.goto('/?game=prize');
@@ -10,7 +11,7 @@ test('wheel odds match the five sectors and partial losses',async ({page})=>{
   const labels = ['0.2×','2.0×','0.5×','3.0×','1.5×'];
   await expect(page.locator('#rotor text')).toHaveText(labels);
   let points = 100;
-  for (const [multiplier,weight] of [[.2,35],[.5,30],[1.5,18],[2,10],[3,7]]) {
+  for (const [multiplier,weight] of [[.2,35],[.5,32],[1.5,18],[2,10],[3,5]]) {
     expect(stops.filter(m=>m===multiplier)).toHaveLength(weight);
     const index = stops.indexOf(multiplier);
     await page.evaluate(i=> Math.random=()=> (i+.5)/100,index);
