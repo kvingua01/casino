@@ -17,8 +17,13 @@ test("Only the admin can grant saved points to a zero-balance player", async ({p
     expect(result.status()).toBe(status);
   }
   const admin = await browser.newPage();
-  await admin.goto(path);
-  await admin.click('#admin');
+  await admin.goto('/');
+  await expect(admin.locator('#admin')).toHaveCount(0);
+  await admin.locator('[data-game="plinko"]').click();
+  await expect(admin.locator('h1')).toHaveText('Color Bet · Plinko');
+  const initial = admin.locator('h1 #admin');
+  await expect(initial).toHaveText('P');
+  await initial.click();
   await admin.fill('#pass','wrong');
   await admin.click('#signin button:first-of-type');
   await expect(admin.locator('#feedback')).toContainText('failed');
