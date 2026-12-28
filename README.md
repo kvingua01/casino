@@ -13,7 +13,7 @@ Run with Node.js 22.13 or newer. Install with `npm ci` and start with `npm start
 
 Prize Wheel returns include the stake. The odds are 35% for 0.2×, 32% for 0.5×, 18% for 1.5×, 10% for 2× and 5% for 3×. The expected return is 85%. Horse Racing runs one lap with four equally likely winners.
 
-The alternative path `/color-bet` accepts the same parameters. Default roulette gives the selected color a 40% chance. Use `/?mode=even` for equal chances or `/?mode=zero` for 47.5% red, 47.5% black and 5% green.
+The alternative path `/color-bet` accepts the same parameters. Default roulette and `/?mode=zero` give 47.5% red, 47.5% black and 5% green. Use `/?mode=even` for equal red and black chances without green.
 
 Use the game buttons to switch games without resetting your play credits. Guests start with 100 credits. Test with `npm test` using system Chromium, CHROMIUM_EXECUTABLE, or a browser installed via `npx playwright install chromium`. Tests use a separate server with an in-memory database.
 

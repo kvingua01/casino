@@ -1,11 +1,11 @@
 const { test, expect } = require("@playwright/test");
 
-for (const [route, balance] of [["/?mode=even", 110], ["/", 90], ["/color-bet", 90]]) {
+for (const [route, balance] of [["/?mode=even", 110], ["/", 110], ["/color-bet", 110], ["/?mode=zero", 110]]) {
   test("Roulette at " + route, async ({ page: table }) => {
     await table.goto(route);
     await table.emulateMedia({ reducedMotion: "reduce" });
     await table.setViewportSize({width:360,height:780});
-    expect(await table.locator("#grid span").evaluateAll(cells => new Set(cells.map(cell => cell.offsetLeft)).size)).toBe(12);
+    expect(await table.locator("#grid span").evaluateAll(cells => new Set(cells.map(cell => cell.offsetLeft)).size)).toBe(route.includes("even") ? 12 : 13);
     await expect(table.locator("body")).not.toContainText(/win chance|%/i, {useInnerText:true});
     await table.evaluate(() => Math.random = () => 0.45);
     await table.getByText("Red", {exact:true}).click();
@@ -53,8 +53,8 @@ test("Repeat a bet until the balance is too low", async ({ page }) => {
   await expect(spin).toBeEnabled();
 });
 
-test("Zero mode opens roulette with a 5% chance of green", async ({ page: table }) => {
-  await table.goto("/?mode=zero");
+test("Default roulette opens with a 5% chance of green", async ({ page: table }) => {
+  await table.goto("/");
   await table.emulateMedia({ reducedMotion: "reduce" });
   await table.setViewportSize({ width: 360, height: 780 });
   await expect(table.locator("#grid span")).toHaveCount(37);

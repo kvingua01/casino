@@ -64,10 +64,10 @@ function resolve(body, points, hand) {
   switch (game) {
     case 'blackjack': return blackjack(body,null,points);
     case 'roulette': {
-      check([0,1].includes(choice) || (mode === 'zero' && choice === 2));
+      check([0,1].includes(choice) || (mode !== 'even' && choice === 2));
       const n = randomInt(200);
-      const color = mode === 'zero' ? (n < 95 ? 0 : n < 190 ? 1 : 2)
-        : n < (mode === 'even' ? 100 : 80) ? choice : 1-choice;
+      const color = mode !== 'even' ? (n < 95 ? 0 : n < 190 ? 1 : 2)
+        : n < 100 ? choice : 1-choice;
       return pay(color === choice ? 2 : 0,{color,index:color === 2 ? 36 : randomInt(18)*2+color});
     }
     case 'slots': {

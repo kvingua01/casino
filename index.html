@@ -295,7 +295,7 @@ const $ = selector => document.querySelector(selector);
 const wheel = $('canvas'), ctx = wheel.getContext('2d');
 const pockets = [32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
 const mode = new URLSearchParams(location.search).get('mode');
-const zero = mode === 'zero';
+const zero = mode !== 'even';
 const colors = ['Red','Black','Green'];
 if (zero) {
   pockets.push(0);
@@ -307,7 +307,7 @@ if (zero) {
 
 function spinColor(draw, selected) {
   if (zero) return draw < 0.475 ? 0 : draw < 0.95 ? 1 : 2;
-  return draw < (mode === 'even' ? .5 : .4) ? selected : 1-selected;
+  return draw < .5 ? selected : 1-selected;
 }
 
 ctx.translate(480,480);
