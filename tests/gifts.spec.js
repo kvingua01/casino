@@ -9,7 +9,11 @@ test('Dolphin Dollar purchases are private, charged once and delivered by admins
   });
   await page.setViewportSize({width:360,height:780});
   await page.goto('/?game=store');
-  await page.click('#buy');
+  const storeTab = page.locator('[data-game="store"]');
+  await expect(storeTab).toBeHidden();
+  await expect(page.locator('#store')).toBeHidden();
+  await expect(page.locator('#roulette')).toBeVisible();
+  await page.click('#account');
   await page.fill('#username',name);
   await page.fill('#pass',password);
   await page.click('#register');
@@ -17,6 +21,9 @@ test('Dolphin Dollar purchases are private, charged once and delivered by admins
   await page.click('#dismiss');
   await expect(page.locator('#storeBalance')).toHaveText('0 saved account points');
   await expect(page.locator('#buy')).toBeDisabled();
+  await page.reload();
+  await expect(storeTab).toBeVisible();
+  await expect(page.locator('#store')).toBeVisible();
   const player = (await (await post('login','',{name,password})).json()).token;
   const admin = (await (await post('admin','',{password:'local-test-only'})).json()).token;
   expect((await post('buy',player,{key:randomUUID()})).status()).toBe(409);
@@ -49,4 +56,8 @@ test('Dolphin Dollar purchases are private, charged once and delivered by admins
   await expect(page.locator('#myOrders')).toContainText('Delivered');
   await expect(page.locator('#myOrders .receipt')).toHaveCount(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
+  await page.click('#account');
+  await page.click('#logout');
+  await expect(storeTab).toBeHidden();
+  await expect(page.locator('#store')).toBeHidden();
 });

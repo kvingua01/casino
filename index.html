@@ -123,7 +123,7 @@ form{padding:12px}
 <button data-game="plinko">Plinko</button>
 <button data-game="prize">Prize Wheel</button>
 <button data-game="racing">Horse Racing</button>
-<button data-game="store">Gift Store</button>
+<button data-game="store" hidden>Gift Store</button>
 </fieldset>
 <div id="roulette">
 <article>
@@ -414,7 +414,9 @@ let playing = false;
 let deck, player, dealer, wager;
 
 const tabs = [...games.querySelectorAll('button')];
+const storeTab = $('[data-game="store"]');
 function selectGame(active) {
+  if (active.hidden) active = tabs[0];
   for (const tab of tabs) {
     document.getElementById(tab.dataset.game).hidden = tab !== active;
     tab.setAttribute('aria-current', String(tab === active));
@@ -864,6 +866,7 @@ async function requestPoints(action, body = {}, session = null) {
     method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.token || '')},
     body:JSON.stringify(body)
   });
+  if (response.status === 401 && session && session === member) hideStore();
   const result = await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error || 'Request failed'), {status:response.status});
   return result;
@@ -973,9 +976,21 @@ $('#buy').onclick = async () => {
   }
 };
 $('#refreshStore').onclick = refreshStore;
+let storeExpiry;
+function hideStore() {
+  storeVersion++;
+  storeTab.hidden = true;
+  $('#myOrders').replaceChildren();
+  if (!$('#store').hidden) selectGame(tabs[0]);
+}
 async function syncPlayer(session) {
   const {points,hand} = await requestPoints('balance',{},session);
   member = session;
+  const firstAccess = storeTab.hidden;
+  storeTab.hidden = false;
+  clearTimeout(storeExpiry);
+  if (session.expires) storeExpiry = setTimeout(hideStore, Math.max(0,session.expires-Date.now()));
+  if (firstAccess && initial === 'store' && !hand) selectGame(storeTab);
   $('#account').textContent = member.name + ' · Points';
   $('#roundError').textContent = '';
   credits = points;
@@ -1032,7 +1047,7 @@ $('#account').onclick = () => openWallet(false);
 wallet.oncancel = event => { if (busy) event.preventDefault(); };
 $('#dismiss').onclick = () => wallet.close();
 function syncShop() {
-  if (member) {
+  if (member && !storeTab.hidden) {
     $('#history').hidden = false;
     $('#buy').textContent = 'Buy for 100 points';
     if (!$('#store').hidden) refreshStore();
@@ -1055,6 +1070,7 @@ $('#signin').onsubmit = event => {
     const session = await requestPoints(action,credentials);
     if (managing) admin = session;
     else {
+      session.expires = Date.now() + 3600000;
       member = session;
       try { sessionStorage.setItem('casino.player',JSON.stringify(session)); }
       catch { $('#roundError').textContent = 'Browser storage unavailable. Refreshing will sign you out.'; }
