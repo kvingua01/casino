@@ -102,6 +102,14 @@ form{padding:12px}
 #wallet form{margin-top:12px}
 #wallet select{max-width:68%}
 #wallet p{font-size:14px}
+#store{width:min(92vw,480px);margin:18px auto;text-align:center;padding:18px;border:1px solid #dac08670;background:#082e2b;border-radius:20px}
+.voucher{background:radial-gradient(ellipse at top,#148e92,#10365d);border:4px double #ffe5a2;padding:18px;border-radius:14px;color:#ffe5a2}
+.voucher span{font-size:64px}
+.voucher h2{font:bold 30px Georgia;margin:6px}
+#buy{color:#17291d;background:linear-gradient(#fff1bf,#dea951);width:100%}
+.receipt{text-align:left;overflow-wrap:anywhere;border-top:1px solid #ffffff40;padding:12px 0;font-size:14px;line-height:1.7}
+.receipt strong,#storeMessage{color:#ffe5a2}
+.receipt button{margin-top:6px}
 </style>
 <svg id="winEffects" aria-hidden="true" viewBox="0 0 450 330" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10"></svg>
 <main>
@@ -113,6 +121,7 @@ form{padding:12px}
 <button data-game="slots">Slots</button>
 <button data-game="plinko">Plinko</button>
 <button data-game="racing">Horse Racing</button>
+<button data-game="store">Gift Store</button>
 </fieldset>
 <div id="roulette">
 <article>
@@ -195,6 +204,21 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
 </fieldset>
 <small>Four equally likely winners. A win returns 4× including your bet.</small>
 </form>
+<div id="store" hidden>
+  <div class="voucher">
+    <span aria-hidden="true">🐬</span>
+    <h2>Dolphin Dollar</h2>
+    <strong>100 account points</strong>
+  </div>
+  <p>Collect your gift from the host. Only saved account points can be spent here. Play credits stay in the games.</p>
+  <p id="storeBalance">Sign in to see your saved points.</p>
+  <button id="buy">Sign in to shop</button>
+  <p id="storeMessage" role="status"></p>
+  <div id="history" hidden>
+    <div class="row"><h3>My purchases</h3><button id="refreshStore">Refresh</button></div>
+    <div id="myOrders"></div>
+  </div>
+</div>
 <button type="button" id="restart" hidden>Restart with 100 credits</button>
 <dialog id="wallet">
   <div class="row"><strong id="walletTitle">Account</strong><button id="dismiss" aria-label="Close">×</button></div>
@@ -212,6 +236,10 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
     <p id="notice">One point gives one play credit. Transfers are one way. Play credits expire on reload or sign out.</p>
   </form>
   <p role="status" id="feedback"></p>
+  <div id="giftAdmin" hidden>
+    <div class="row"><h3>Gift purchases</h3><button id="refreshGifts">Refresh gifts</button></div>
+    <div id="giftList"></div>
+  </div>
   <button id="logout" hidden>Sign out</button>
 </dialog>
 <script>
@@ -353,7 +381,10 @@ function selectGame(active) {
     heading.replaceChildren('Color Bet · ', initial, active.textContent.slice(1));
   }
 }
-for (const tab of tabs) tab.onclick = () => selectGame(tab);
+for (const tab of tabs) tab.onclick = () => {
+  selectGame(tab);
+  if (tab.dataset.game === 'store' && member) refreshStore();
+};
 const initial = new URLSearchParams(location.search).get('game');
 selectGame(tabs.find(tab => tab.dataset.game === initial) || tabs[0]);
 
@@ -706,6 +737,78 @@ async function runRequest(task) {
     wallet.querySelectorAll('button').forEach(button => button.disabled = false);
   }
 }
+function renderOrders(list, orders, staff) {
+  list.replaceChildren();
+  if (!orders.length) list.textContent = 'No purchases yet.';
+  for (const order of orders) {
+    const row = document.createElement('div');
+    row.className = 'receipt';
+    const title = document.createElement('strong');
+    title.textContent = '#' + order.id + ' · ' + order.name + ' · ' + order.item;
+    const info = document.createElement('div');
+    info.textContent = order.cost + ' points · ' + new Date(order.created).toLocaleString();
+    const status = document.createElement('div');
+    status.textContent = order.delivered ? 'Delivered · ' + new Date(order.delivered).toLocaleString() : 'Pending delivery';
+    row.append(title,info,status);
+    if (staff && !order.delivered) {
+      const deliver = document.createElement('button');
+      deliver.textContent = 'Mark delivered';
+      deliver.onclick = () => {
+        if (!confirm('Did you give ' + order.name + ' the Dolphin Dollar for order #' + order.id + '?')) return;
+        runRequest(async () => {
+          await requestPoints('deliver',{id:order.id},admin);
+          await loadGifts();
+          $('#feedback').textContent = 'Order #' + order.id + ' marked delivered.';
+        });
+      };
+      row.append(deliver);
+    }
+    list.append(row);
+  }
+}
+async function loadGifts() {
+  renderOrders($('#giftList'),await requestPoints('orders',{},admin),true);
+  $('#giftAdmin').hidden = false;
+}
+$('#refreshGifts').onclick = () => runRequest(async () => {
+  await loadGifts();
+  $('#feedback').textContent = '';
+});
+let storeVersion = 0;
+async function refreshStore() {
+  const version = ++storeVersion;
+  $('#buy').disabled = true;
+  $('#myOrders').replaceChildren();
+  $('#storeBalance').textContent = 'Checking balance…';
+  try {
+    const [{points}, orders] = await Promise.all([
+      requestPoints('balance',{},member), requestPoints('orders',{},member)
+    ]);
+    if (version !== storeVersion) return;
+    $('#storeBalance').textContent = points + ' saved account points';
+    $('#buy').disabled = points < 100;
+    renderOrders($('#myOrders'),orders,false);
+  } catch (error) {
+    if (version === storeVersion) $('#storeBalance').textContent = error.message;
+  }
+}
+$('#buy').onclick = async () => {
+  if (!member) return openWallet(false);
+  if (busy || !confirm('Spend 100 saved account points on one Dolphin Dollar?')) return;
+  busy = true;
+  $('#buy').disabled = true;
+  $('#storeMessage').textContent = 'Placing order…';
+  try {
+    const order = await requestPoints('buy',{key:crypto.randomUUID()},member);
+    $('#storeMessage').textContent = 'Order #' + order.id + ' received. The host will give you your gift.';
+  } catch (error) {
+    $('#storeMessage').textContent = error.message + ' Check your orders before retrying.';
+  } finally {
+    busy = false;
+    await refreshStore();
+  }
+};
+$('#refreshStore').onclick = refreshStore;
 async function panel() {
   const session = managing ? admin : member;
   $('#feedback').textContent = '';
@@ -720,6 +823,7 @@ async function panel() {
   $('#amount').value = '';
   if (!session) return;
   if (managing) {
+    await loadGifts();
     const players = await requestPoints('players',{},admin);
     $('#players').replaceChildren(...players.map(p => new Option(p.name+' · '+p.points,p.name)));
     if (!players.length) {
@@ -752,6 +856,13 @@ $('#account').onclick = () => openWallet(false);
 wallet.oncancel = event => { if (busy) event.preventDefault(); };
 $('#dismiss').onclick = () => wallet.close();
 wallet.onclose = () => {
+  $('#giftAdmin').hidden = true;
+  $('#giftList').replaceChildren();
+  if (member) {
+    $('#history').hidden = false;
+    $('#buy').textContent = 'Buy for 100 points';
+    if (!$('#store').hidden) refreshStore();
+  }
   $('#signin').reset();
   if (admin) requestPoints('logout',{},admin).catch(()=>{});
   admin = null;

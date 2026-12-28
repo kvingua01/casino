@@ -1,0 +1,52 @@
+const { test, expect } = require('@playwright/test');
+const { randomUUID } = require('node:crypto');
+
+test('Dolphin Dollar purchases are private, charged once and delivered by admins', async ({page,request}) => {
+  const name = 'gift_' + Date.now();
+  const password = 'test-player-only';
+  const post = (action, token, data = {}) => request.post('/api/points/'+action, {
+    headers:{Authorization:'Bearer '+token}, data
+  });
+  await page.setViewportSize({width:360,height:780});
+  await page.goto('/?game=store');
+  await page.click('#buy');
+  await page.fill('#username',name);
+  await page.fill('#pass',password);
+  await page.click('#register');
+  await expect(page.locator('#points')).toContainText('0 account');
+  await page.click('#dismiss');
+  await expect(page.locator('#storeBalance')).toHaveText('0 saved account points');
+  await expect(page.locator('#buy')).toBeDisabled();
+  const player = (await (await post('login','',{name,password})).json()).token;
+  const admin = (await (await post('admin','',{password:'local-test-only'})).json()).token;
+  expect((await post('buy',player,{key:randomUUID()})).status()).toBe(409);
+  await post('grant',admin,{name,amount:200});
+  await page.click('#refreshStore');
+  page.on('dialog', dialog => dialog.accept());
+  await page.click('#buy');
+  await expect(page.locator('#storeBalance')).toHaveText('100 saved account points');
+  await expect(page.locator('#myOrders')).toContainText('Pending delivery');
+  const [first] = await (await post('orders',player)).json();
+  expect(first).toMatchObject({item:'Dolphin Dollar',cost:100,name});
+  expect((await post('deliver',player,{id:first.id})).status()).toBe(401);
+  const other = (await (await post('register','',{name:name+'b',password})).json()).token;
+  expect(await (await post('orders',other,{name})).json()).toEqual([]);
+  const key = randomUUID();
+  const buy = async () => (await post('buy',player,{key,cost:0})).json();
+  const [a,b] = await Promise.all([buy(),buy()]);
+  expect(a.id).toBeTruthy();
+  expect(a.id).toBe(b.id);
+  expect(await (await post('balance',player)).json()).toEqual({points:0});
+  await page.click('[data-game="plinko"]');
+  await page.click('#admin');
+  await page.fill('#pass','local-test-only');
+  await page.click('#signin button:first-of-type');
+  const row = page.locator('#giftList .receipt').filter({hasText:'#'+first.id+' · '+name+' · Dolphin Dollar'});
+  await row.getByText('Mark delivered').click();
+  await expect(row).toContainText('Delivered');
+  await page.click('#dismiss');
+  await page.click('[data-game="store"]');
+  await expect(page.locator('#myOrders')).toContainText('Delivered');
+  await expect(page.locator('#myOrders .receipt')).toHaveCount(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
+});

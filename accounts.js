@@ -25,6 +25,11 @@ module.exports = function accounts(app) {
     name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash BLOB NOT NULL,
     points INTEGER NOT NULL DEFAULT 0 CHECK(points BETWEEN 0 AND 1000000000)
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS gifts (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL REFERENCES players(name),
+    item TEXT NOT NULL, cost INTEGER NOT NULL, created INTEGER NOT NULL,
+    delivered INTEGER, request_key TEXT NOT NULL, UNIQUE(name,request_key)
+  )`);
   const sessions = new Map();
   const attempts = new Map();
   setInterval(() => {
@@ -88,6 +93,47 @@ module.exports = function accounts(app) {
   api.post("/players",(req,res) => {
     if (req.player !== null) return denied(res);
     res.json(db.prepare("SELECT name,points FROM players ORDER BY name").all());
+  });
+  api.post("/orders",(req,res) => {
+    const fields = "SELECT id,name,item,cost,created,delivered FROM gifts";
+    const orders = req.player === null
+      ? db.prepare(fields+" ORDER BY delivered IS NOT NULL, id DESC").all()
+      : db.prepare(fields+" WHERE name=? ORDER BY id DESC").all(req.player);
+    res.json(orders);
+  });
+  api.post("/deliver",(req,res) => {
+    if (req.player !== null) return denied(res);
+    if (!Number.isSafeInteger(req.body.id)) return res.sendStatus(400);
+    const result = db.prepare("UPDATE gifts SET delivered=? WHERE id=? AND delivered IS NULL")
+      .run(Date.now(),req.body.id);
+    if (!result.changes) return res.status(409).json({error:"Order already delivered or missing. Refresh the list."});
+    res.json({});
+  });
+  api.post("/buy",(req,res) => {
+    if (!req.player) return denied(res);
+    const key = req.body.key;
+    if (typeof key !== "string" || !/^[a-f0-9-]{36}$/.test(key)) return res.sendStatus(400);
+    const cost = 100;
+    db.exec("BEGIN IMMEDIATE");
+    let order;
+    try {
+      order = db.prepare("SELECT id FROM gifts WHERE name=? AND request_key=?").get(req.player,key);
+      if (!order) {
+        const debit = db.prepare("UPDATE players SET points=points-? WHERE name=? AND points>=?")
+          .run(cost,req.player,cost);
+        if (!debit.changes) {
+          db.exec("ROLLBACK");
+          return res.status(409).json({error:"You need 100 saved account points."});
+        }
+        order = db.prepare("INSERT INTO gifts(name,item,cost,created,request_key) VALUES(?,?,?,?,?) RETURNING id")
+          .get(req.player,"Dolphin Dollar",cost,Date.now(),key);
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    res.json(order);
   });
   api.post(["/grant","/play"],(req,res) => {
     const grant = req.path === "/grant";
