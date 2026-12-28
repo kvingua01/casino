@@ -78,8 +78,7 @@ form{padding:12px}
 #pins .landed{stroke:white;stroke-width:4}
 #racing{background:linear-gradient(#186046,#073127)}
 #pick{width:50%;padding:10px 4px;background:#092d25;color:white;border:1px solid #dac086;border-radius:9px;font:inherit}
-#roster,#odds{display:grid;gap:6px;margin-top:10px}
-#roster{grid-template-columns:repeat(2,1fr)}
+#roster{display:grid;gap:6px;margin-top:10px;grid-template-columns:repeat(2,1fr)}
 .lane{padding:5px;border-radius:8px;text-align:left;font-size:14px}
 .lane b{display:inline-block;text-align:center;width:24px;line-height:24px;border-radius:50%;border:1px solid ivory}
 .lane.champion{background:#ffe15540;outline:2px solid gold}
@@ -88,8 +87,6 @@ form{padding:12px}
   @keyframes gallop{to{transform:scaleX(.65) skewX(18deg)}}
 }
 #prize{background:radial-gradient(ellipse at top,#542459,#191735 72%)}
-#odds{grid-template-columns:repeat(5,1fr);font-size:14px}
-#odds span{text-align:center;padding:6px 0;border-radius:8px}
 .falling{filter:drop-shadow(0 0 5px var(--glow))}
 #plinko button.cooling{background:linear-gradient(90deg,#ffc251,#ffe299) left/0% 100% no-repeat #a6b2c7;opacity:1}
 @media(prefers-reduced-motion:no-preference){
@@ -213,7 +210,7 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
     <path fill="#ffe6a3" d="M0 -21 6 -6 21 0 6 6 0 21 -6 6 -21 0 -6 -6Z"/>
     <path d="M-16 -201H16L0 -155Z" fill="#ffdb70" stroke="#482619" stroke-width="3"/>
   </svg>
-  <div id="odds"></div>
+  <div style="text-align:center">Weighted wheel · Higher multipliers are rarer.</div>
   <p role="status">Pick your bet and spin</p>
   <fieldset>
     <label class="row">Bet amount<input type="number" min="1" max="100" value="5" required inputmode="numeric"></label>
@@ -775,27 +772,27 @@ async function race(round) {
   return [horses[winner]+' wins', winner === $('#pick').selectedIndex ? 4 : 0];
 }
 
-let startStop = 0;
+const sectorAngle = 360 / prizeSectors.length;
 const rimPoint = degrees => {
   const radians = degrees*Math.PI/180;
   return [175*Math.sin(radians),-175*Math.cos(radians)].join(' ');
 };
-for (const {weight,multiplier,color} of prizeSectors) {
-  const start = startStop*3.6;
-  const end = (startStop+weight)*3.6;
+for (const [i,{multiplier,color}] of prizeSectors.entries()) {
+  const start = i*sectorAngle;
+  const end = start+sectorAngle;
   const mid = (start+end)/2;
   $('#rotor').insertAdjacentHTML('beforeend',`
     <path d="M0 0 L${rimPoint(start)} A175 175 0 0 1 ${rimPoint(end)} Z" fill="${color}" stroke="#ffe2a0" stroke-width="2"/>
-    <text transform="rotate(${mid}) translate(0 -120) rotate(${-mid})" text-anchor="middle" y="9" font-size="28" font-weight="bold" fill="white">${multiplier}×</text>`);
-  $('#odds').insertAdjacentHTML('beforeend',`<span style="background:${color}"><b>${multiplier}×</b><br>${weight}%</span>`);
-  startStop += weight;
+    <text transform="rotate(${mid}) translate(0 -120) rotate(${-mid})" text-anchor="middle" y="9" font-size="28" font-weight="bold" fill="white">${multiplier.toFixed(1)}×</text>`);
 }
 const sectorLabels = [...document.querySelectorAll('#rotor text')].map(label => label.transform.baseVal.getItem(2));
 const labelAngles = sectorLabels.map(rotation => rotation.angle);
 let prizeAngle = 0;
 async function spinPrize(round) {
   const stop = round?.stop ?? Math.floor(Math.random()*100);
-  const target = 360 - (stop+0.5)*3.6;
+  const multiplier = prizeAt(stop);
+  const sector = prizeSectors.findIndex(item => item.multiplier === multiplier);
+  const target = 360 - (sector+0.5)*sectorAngle;
   const travel = 1440 + (target-prizeAngle+360)%360;
   await animateRound(3200, t => {
     const angle = prizeAngle+travel*(1-(1-t)**3);
@@ -803,8 +800,7 @@ async function spinPrize(round) {
     sectorLabels.forEach((rotation,i) => rotation.setRotate(labelAngles[i]-angle,0,0));
   });
   prizeAngle = target;
-  const multiplier = prizeAt(stop);
-  return [multiplier+'×',multiplier];
+  return [multiplier.toFixed(1)+'×',multiplier];
 }
 
 function setupRound(form, play) {

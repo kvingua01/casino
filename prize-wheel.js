@@ -1,4 +1,4 @@
-// Each of the 100 equally likely stops covers 3.6 degrees of the wheel.
+// Weights allocate 100 possible draws independently of visual sector size.
 const prizeSectors = [
   {multiplier:0.2, weight:35, color:'#28599a'},
   {multiplier:2, weight:10, color:'#aa3669'},

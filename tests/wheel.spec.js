@@ -6,6 +6,9 @@ test('wheel odds match the five sectors and partial losses',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:360,height:780});
   await page.goto('/?game=prize');
+  await expect(page.locator('#prize')).not.toContainText('%');
+  const labels = ['0.2×','2.0×','0.5×','3.0×','1.5×'];
+  await expect(page.locator('#rotor text')).toHaveText(labels);
   let points = 100;
   for (const [multiplier,weight] of [[.2,35],[.5,30],[1.5,18],[2,10],[3,7]]) {
     expect(stops.filter(m=>m===multiplier)).toHaveLength(weight);
@@ -14,9 +17,10 @@ test('wheel odds match the five sectors and partial losses',async ({page})=>{
     await page.click('#prize button');
     points += 5*(multiplier-1);
     await expect(page.locator('#balance')).toHaveText(String(points));
-    await expect(page.locator('#prize p')).toHaveText(multiplier+'× · '+(multiplier<1?'Lost ':'Won ')+Math.abs(5*(multiplier-1)));
+    await expect(page.locator('#prize p')).toHaveText(multiplier.toFixed(1)+'× · '+(multiplier<1?'Lost ':'Won ')+Math.abs(5*(multiplier-1)));
     const angle = await page.locator('#rotor').evaluate(g=>g.transform.baseVal.getItem(0).angle);
-    expect((angle+3.6*(index+.5))/360).toBeCloseTo(Math.round(angle/360+(index+.5)/100));
+    const sector = labels.indexOf(multiplier.toFixed(1)+'×');
+    expect(angle%360).toBeCloseTo(360-(sector+0.5)*72);
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
 });
