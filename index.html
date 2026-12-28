@@ -102,13 +102,6 @@ form{padding:12px}
 #wallet form{margin-top:12px}
 #wallet select{max-width:68%}
 #wallet p{font-size:14px}
-#practice{margin:12px auto 18px;max-width:640px;border:1px solid #dac08666;border-radius:14px;background:linear-gradient(120deg,#103d35,#091e24);padding:12px;color:#ffe4a4;text-align:center}
-#practice summary{cursor:pointer;font-weight:bold}
-#puzzle{white-space:pre-wrap;margin:16px 0;font: bold 1.2rem Georgia;color:white}
-#choices{display:flex;gap:8px;margin-top:12px}
-#choices button{flex:1;padding:10px 4px}
-#choices .correct{background:#ffe4a4;color:#092d25;opacity:1}
-#explanation:not(:empty){margin-top:12px;color:#d2f9e7}
 </style>
 <svg id="winEffects" aria-hidden="true" viewBox="0 0 450 330" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10"></svg>
 <main>
@@ -121,13 +114,6 @@ form{padding:12px}
 <button data-game="plinko">Plinko</button>
 <button data-game="racing">Horse Racing</button>
 </fieldset>
-<details id="practice">
-  <summary>◆ Skill challenge · No credits needed</summary>
-  <div id="puzzle"></div>
-  <strong id="question"></strong>
-  <div id="choices"></div>
-  <div id="explanation" role="status"></div>
-</details>
 <div id="roulette">
 <article>
 <figure>
@@ -350,43 +336,7 @@ let playing = false;
 let deck, player, dealer, wager;
 
 const tabs = [...games.querySelectorAll('button')];
-const challenges = {
-  roulette: ['● Red   ● Black   ● Red   ● Red', 'After these four spins, what changes on the next spin?',
-    ['Red is hotter', 'Nothing', 'Black is due'], 1, 'Each spin is independent. Past colors cannot predict the next one.'],
-  blackjack: ['A♠  ·  6♥  ·  8♦', 'What is the best total for this hand?',
-    ['15', '17', '25'], 0, 'The ace counts as 1 because 11 would take you over 21.'],
-  slots: ['🍒   ⭐   🍒', 'With a 5-credit bet, what is the net gain?',
-    ['0', '10', '5'], 2, 'A pair returns 10 credits. Subtract the original 5 to get a gain of 5.'],
-  plinko: ['↙ ↘ ↙ ↙ ↘ ↙ ↙ ↙', 'Which pocket does this path reach, counting from the left?',
-    ['First', 'Third', 'Seventh'], 1, 'Start at the leftmost pocket and move one place for each right arrow. Two rights put you in pocket three.'],
-  racing: ['Copper  ·  Moonbeam  ·  Jet  ·  Wild Rose', 'What is the chance that either Jet or Copper wins?',
-    ['50%', '25%', '75%'], 0, 'Two of the four equally likely horses fit the description.']
-};
-const solved = new Set();
-function showChallenge(game) {
-  const [clue, question, choices, answer, reason] = challenges[game];
-  $('#puzzle').textContent = clue;
-  $('#question').textContent = question;
-  $('#explanation').textContent = solved.has(game) ? '✓ Correct. ' + reason : '';
-  $('#choices').replaceChildren(...choices.map((label, index) => {
-    const button = document.createElement('button');
-    button.textContent = label;
-    button.disabled = solved.has(game);
-    if (button.disabled && index === answer) button.className = 'correct';
-    button.onclick = () => {
-      if (index === answer) {
-        solved.add(game);
-        showChallenge(game);
-      } else {
-        button.disabled = true;
-        $('#explanation').textContent = 'Try again. ' + reason;
-      }
-    };
-    return button;
-  }));
-}
 function selectGame(active) {
-  showChallenge(active.dataset.game);
   for (const tab of tabs) {
     document.getElementById(tab.dataset.game).hidden = tab !== active;
     tab.setAttribute('aria-current', String(tab === active));
