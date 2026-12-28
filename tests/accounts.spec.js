@@ -12,7 +12,7 @@ test("Only the admin can grant saved points to a zero-balance player", async ({p
   await expect(page.locator('#restart')).toBeHidden();
   const login = await request.post('/api/points/login',{data:{name,password:'example-test-only'}});
   const headers = {Authorization:'Bearer '+(await login.json()).token};
-  for (const [action,amount,status] of [['grant',100,401],['play',-10,400],['play',1,409]]) {
+  for (const [action,amount,status] of [['grant',100,401],['play',1,404],['round',-10,409]]) {
     const result = await request.post('/api/points/'+action,{data:{name,amount},headers});
     expect(result.status()).toBe(status);
   }
@@ -37,8 +37,6 @@ test("Only the admin can grant saved points to a zero-balance player", async ({p
   await page.click('#dismiss');
   await page.click('#account');
   await expect(page.locator('#points')).toHaveText('25 account points');
-  await page.fill('#amount','10');
-  await page.click('#submitPoints');
-  await expect(page.locator('#balance')).toHaveText('10');
-  await expect(page.locator('#points')).toHaveText('15 account points');
+  await expect(page.locator('#transfer')).toBeHidden();
+  await expect(page.locator('#balance')).toHaveText('25');
 });

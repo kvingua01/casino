@@ -20,10 +20,10 @@ Use Node 22.13 or newer, a single Railway replica, and a persistent volume mount
 
 Create a nickname and unique password under Account. New accounts start at zero. Select Plinko, then click the P in the page heading to open admin sign-in. Select a player and add whole points. Close the panel to end admin access. Admin sessions expire after five minutes and player sessions after one hour. Reopen Account to refresh the balance.
 
-Only admin grants increase saved points. Players can spend points for temporary play credits one for one. Reloading or signing out ends play and discards unused play credits. Guest credits and game results cannot be deposited into an account. Points have no cash value.
+Signed-in players bet whole account points directly. The server settles each round against the saved balance, including fractional Plinko returns. Blackjack reserves the stake at deal time. Sign in again to resume an unfinished hand. Guest play stays separate. Points have no cash value.
 
 ## Gift Store
 
-Sign in and open Gift Store to buy one Dolphin Dollar for 100 saved account points. Guest credits and temporary game winnings cannot be redeemed. Confirming a purchase deducts the points and records a pending order together in SQLite. Players can refresh My purchases to see their own receipts.
+Sign in and open Gift Store to buy one Dolphin Dollar for 100 saved account points. Signed-in winnings count toward gifts. Guest credits cannot be redeemed. Confirming a purchase deducts the points and records a pending order together in SQLite. Players can refresh My purchases to see their own receipts.
 
 For fulfillment, open Plinko and click the P in its heading. Sign in as admin and look under Gift purchases. Pending orders appear first. Check the username and order number, give the player their gift, then select Mark delivered. Refresh gifts to check for new purchases. Delivery is manual. The store uses the existing points database and adds the gifts table on startup.

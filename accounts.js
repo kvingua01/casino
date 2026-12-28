@@ -86,10 +86,7 @@ module.exports = function accounts(app) {
     req.player = session.name;
     next();
   });
-  api.post("/balance",(req,res) => {
-    if (!req.player) return denied(res);
-    res.json(db.prepare("SELECT points FROM players WHERE name=?").get(req.player));
-  });
+  require('./rounds')(api,db,denied);
   api.post("/players",(req,res) => {
     if (req.player !== null) return denied(res);
     res.json(db.prepare("SELECT name,points FROM players ORDER BY name").all());
@@ -119,7 +116,7 @@ module.exports = function accounts(app) {
     try {
       order = db.prepare("SELECT id FROM gifts WHERE name=? AND request_key=?").get(req.player,key);
       if (!order) {
-        const debit = db.prepare("UPDATE players SET points=points-? WHERE name=? AND points>=?")
+        const debit = db.prepare("UPDATE players SET points=round(points-?,1) WHERE name=? AND points>=?")
           .run(cost,req.player,cost);
         if (!debit.changes) {
           db.exec("ROLLBACK");
@@ -135,17 +132,17 @@ module.exports = function accounts(app) {
     }
     res.json(order);
   });
-  api.post(["/grant","/play"],(req,res) => {
-    const grant = req.path === "/grant";
-    if (grant !== (req.player === null)) return denied(res);
-    const name = grant ? req.body.name : req.player;
-    const amount = req.body.amount;
+  api.post("/grant",(req,res) => {
+    if (req.player !== null) return denied(res);
+    const {name,amount} = req.body;
     if (typeof name !== "string" || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000)
       return res.status(400).json({error:"Enter a whole amount from 1 to 1,000,000."});
-    const row = db.prepare(`UPDATE players SET points=points+?
-      WHERE name=? AND points+? BETWEEN 0 AND 1000000000 RETURNING points`)
-      .get(grant ? amount : -amount,name,grant ? amount : -amount);
-    if (!row) return res.status(409).json({error:"Check the account and available points."});
+    const row = db.prepare(`UPDATE players SET points=round(points+?,1)
+      WHERE name=? AND points+? BETWEEN 0 AND 1000000000 AND points+?+coalesce(
+        (SELECT 4*json_extract(state,'$.wager') FROM hands WHERE hands.name=players.name),0
+      ) <= 1000000000 RETURNING points`)
+      .get(amount,name,amount,amount);
+    if (!row) return res.status(409).json({error:"Check the account and point limit."});
     res.json(row);
   });
   api.use((err,req,res,next) => res.status(400).json({error:"Could not process request."}));

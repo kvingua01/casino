@@ -113,8 +113,9 @@ form{padding:12px}
 </style>
 <svg id="winEffects" aria-hidden="true" viewBox="0 0 450 330" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10"></svg>
 <main>
-<header><h1>Color Bet · Roulette</h1><div><b id="balance">100</b><br><small>play credits</small></div></header>
+<header><h1>Color Bet · Roulette</h1><div><b id="balance">100</b><br><small id="unit">play credits</small></div></header>
 <button id="account">Account</button>
+<div id="roundError" role="alert"></div>
 <fieldset id="games" aria-label="Games">
 <button data-game="roulette">Roulette</button>
 <button data-game="blackjack">Blackjack</button>
@@ -210,7 +211,7 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
     <h2>Dolphin Dollar</h2>
     <strong>100 account points</strong>
   </div>
-  <p>Collect your gift from the host. Only saved account points can be spent here. Play credits stay in the games.</p>
+  <p>Collect your gift from the host. Spend saved account points here, including winnings. Guest credits stay in the games.</p>
   <p id="storeBalance">Sign in to see your saved points.</p>
   <button id="buy">Sign in to shop</button>
   <p id="storeMessage" role="status"></p>
@@ -228,12 +229,12 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
     <button>Sign in</button> <button id="register">Create account</button>
     <p id="terms">Use a nickname and a unique password. Accounts start at 0. Signing in clears guest credits.</p>
   </form>
+  <p id="points"></p>
   <form id="transfer" hidden>
     <label class="row" id="recipient">Player<select id="players"></select></label>
-    <p id="points"></p>
     <label class="row">Points<input id="amount" type="number" required min="1" max="1000000"></label>
     <button id="submitPoints"></button>
-    <p id="notice">One point gives one play credit. Transfers are one way. Play credits expire on reload or sign out.</p>
+
   </form>
   <p role="status" id="feedback"></p>
   <div id="giftAdmin" hidden>
@@ -336,10 +337,12 @@ $('form').onsubmit=async event=>{
   event.preventDefault();
   if(controls.disabled || choice===null || !bet.validity.valid) return;
   const amount=bet.valueAsNumber;
-  const color=spinColor(Math.random(),choice);
-  const win=color===choice;
-  const index=color===2 ? pockets.indexOf(0) : 2*Math.floor(Math.random()*18)+color;
   controls.disabled=games.disabled=true;
+  const round = member && await accountRound({game:'roulette',amount,choice,mode});
+  if (member && !round) return controls.disabled = false;
+  const color=round?.color ?? spinColor(Math.random(),choice);
+  const win=color===choice;
+  const index=round?.index ?? (color===2 ? pockets.indexOf(0) : 2*Math.floor(Math.random()*18)+color);
   $('.hit')?.classList.remove('hit');
   $('#result').textContent='Spinning…';
   const target=1440-index*360/pockets.length;
@@ -351,7 +354,7 @@ $('form').onsubmit=async event=>{
   angle=-index*360/pockets.length;
   wheel.style.transform='rotate('+angle+'deg)';
   $('#n'+pockets[index]).classList.add('hit');
-  credits+=win?amount:-amount;
+  credits=round?.points ?? (credits+(win?amount:-amount));
   if (win) celebrate();
   $('#result').textContent=pockets[index]+' '+colors[color]+(win?' · Won ':' · Lost ')+amount;
   controls.disabled=false;
@@ -417,17 +420,23 @@ $('#slots').onsubmit = async event => {
   const amount = slotBet.valueAsNumber;
   games.disabled = $('#slotControls').disabled = true;
   $('#slotResult').textContent = 'Spinning…';
-  const stops = reels.map(() => Math.floor(Math.random() * symbols.length));
+  const round = member && await accountRound({game:'slots',amount});
+  if (member && !round) {
+    $('#slotControls').disabled = false;
+    $('#slotResult').textContent = '';
+    return;
+  }
+  const stops = round?.stops ?? reels.map(() => Math.floor(Math.random() * symbols.length));
   await Promise.all(reels.map((reel, i) => spinReel(reel, i, stops[i])));
   const distinct = new Set(stops).size;
   const triple = symbols[stops[0]] === '7' ? 30 : 6;
   const multiplier = distinct === 1 ? triple : distinct === 2 ? 2 : 0;
   const change = amount * (multiplier - 1);
-  credits += change;
+  credits = round?.points ?? (credits + change);
   if (change > 0) celebrate();
   $('#slotResult').textContent = multiplier
-    ? multiplier + '× · Won ' + change + ' credits'
-    : 'No match · Lost ' + amount + ' credits';
+    ? multiplier + '× · Won ' + change + (member ? ' points' : ' credits')
+    : 'No match · Lost ' + amount + (member ? ' points' : ' credits');
   $('#slotControls').disabled = false;
   updateBalance();
 };
@@ -453,8 +462,10 @@ function updateBalance() {
   for (const field of document.querySelectorAll('.extra fieldset')) field.hidden = credits < 1 && !inFlight;
   bet.placeholder = '1–' + credits;
   controls.hidden = $('#slotControls').hidden = $('#actions').hidden = credits < 1;
+  if (playing) $('#actions').hidden = false;
+  $('#unit').textContent = member ? 'account points' : 'play credits';
   $('#restart').hidden = !!member || credits >= 1 || inFlight > 0;
-  games.disabled = inFlight > 0;
+  games.disabled = playing || inFlight > 0 || requesting;
   refreshDropButton();
   validate();
 }
@@ -496,9 +507,26 @@ function renderHand(message) {
   $('#message').textContent = message;
   $('#turn').hidden = !playing;
   stake.disabled = games.disabled = $('#deal').hidden = playing;
-  $('#double').disabled = player.length !== 2 || wager * 2 > credits;
+  $('#double').disabled = player.length !== 2 || wager * (member ? 1 : 2) > credits;
 }
 
+let handId;
+function displayAccountHand(hand) {
+  ({player,dealer,wager,playing,id:handId} = hand);
+  stake.value = wager;
+  const change = hand.change;
+  if (change > 0) celebrate();
+  renderHand(playing ? 'Your turn' : change === 0 ? 'Push' :
+    (change > 0 ? 'Won ' : 'Lost ') + wager + ' points');
+  updateBalance();
+}
+async function playHand(action) {
+  if (requesting) return;
+  const round = await accountRound({game:'blackjack',action,id:handId,amount:stake.valueAsNumber});
+  if (!round) return;
+  credits = round.points;
+  displayAccountHand(round);
+}
 function settle() {
   const score = total(player);
   const natural = player.length === 2 && score === 21;
@@ -520,6 +548,7 @@ function settle() {
 $('#felt').onsubmit = event => {
   event.preventDefault();
   if (playing || !stake.validity.valid) return;
+  if (member) return playHand('deal');
   wager = stake.valueAsNumber;
   deck = Array.from({length:52}, (_,i) => i);
   player = [drawCard()];
@@ -531,12 +560,14 @@ $('#felt').onsubmit = event => {
   else renderHand('Your turn');
 };
 $('#hit').onclick = () => {
+  if (member) return playHand('hit');
   player.push(drawCard());
   if (total(player) >= 21) settle();
   else renderHand('Your turn');
 };
-$('#stand').onclick = settle;
+$('#stand').onclick = () => member ? playHand('stand') : settle();
 $('#double').onclick = () => {
+  if (member) return playHand('double');
   wager *= 2;
   player.push(drawCard());
   settle();
@@ -605,11 +636,11 @@ function celebrate(slot = null) {
   }).then(() => burst.remove());
 }
 
-async function dropBall() {
+async function dropBall(steps) {
   const marker = $('#ball');
   if (inFlight === 1) $('#pins .landed')?.classList.remove('landed');
   const path = [225];
-  for (let i=0; i<8; i++) path.push(path[i] + (Math.random()<0.5 ? -25 : 25));
+  for (let i=0; i<8; i++) path.push(path[i] + ((steps ? steps[i] === 0 : Math.random()<0.5) ? -25 : 25));
   const ball = marker.cloneNode();
   ball.removeAttribute('id');
   ball.removeAttribute('visibility');
@@ -648,8 +679,8 @@ const lanes = horses.map((name,i) => {
   return lane;
 });
 
-async function race() {
-  const winner = Math.floor(Math.random()*horses.length);
+async function race(round) {
+  const winner = round?.winner ?? Math.floor(Math.random()*horses.length);
   const times = lanes.map((lane,i) => {
     lane.className = 'lane run';
     return i === winner ? 1 : 1.03 + Math.random()*0.18;
@@ -677,9 +708,15 @@ function setupRound(form, play) {
     const amount = input.valueAsNumber;
     games.disabled = field.disabled = true;
     status.textContent = 'Off they go!';
-    const [label,multiplier] = await play();
+    const round = member && await accountRound({game:'racing',amount,choice:$('#pick').selectedIndex});
+    if (member && !round) {
+      field.disabled = false;
+      status.textContent = '';
+      return;
+    }
+    const [label,multiplier] = await play(round);
     const change = Math.round(amount * (multiplier - 1) * 10) / 10;
-    credits += change;
+    credits = round?.points ?? (credits + change);
     if (change > 0) celebrate();
     status.textContent = label+' · '+(change === 0 ? 'Bet returned' : change > 0 ? 'Won '+change : 'Lost '+amount);
     field.disabled = false;
@@ -690,19 +727,22 @@ const plinko = $('#plinko');
 plinko.onsubmit = async event => {
   event.preventDefault();
   const input = plinko.querySelector('input');
-  if (performance.now() < nextDrop || !input.validity.valid || credits < 1) return;
+  if (requesting || performance.now() < nextDrop || !input.validity.valid || credits < 1) return;
   nextDrop = performance.now() + dropDelay;
   setTimeout(finishCooldown, dropDelay);
   const amount = input.valueAsNumber;
   const status = plinko.querySelector('p');
+  const round = member && await accountRound({game:'plinko',amount});
+  if (member && !round) return;
   credits -= amount;
   inFlight++;
   updateBalance();
   status.textContent = 'In play · ' + inFlight;
-  const [label, multiplier] = await dropBall();
+  const [label, multiplier] = await dropBall(round?.steps);
   const payout = Math.round(amount * multiplier * 10) / 10;
   credits += payout;
   inFlight--;
+  if (round && !inFlight) credits = round.points;
   updateBalance();
   const net = Math.round((payout - amount) * 10) / 10;
   const result = multiplier === 0 ? 'No payout' : net > 0 ? 'Won ' + net : 'Won ' + payout + ' · Net −' + Math.abs(net);
@@ -722,6 +762,21 @@ async function requestPoints(action, body = {}, session = null) {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Request failed');
   return result;
+}
+let requesting = false;
+async function accountRound(body) {
+  requesting = games.disabled = true;
+  $('#roundError').textContent = '';
+  try {
+    return await requestPoints('round',body,member);
+  } catch (error) {
+    requesting = false;
+    $('#roundError').textContent = error.message + ' Reload and sign in to sync your balance.';
+    updateBalance();
+    return null;
+  } finally {
+    requesting = false;
+  }
 }
 async function runRequest(task) {
   if (busy) return;
@@ -785,6 +840,10 @@ async function refreshStore() {
       requestPoints('balance',{},member), requestPoints('orders',{},member)
     ]);
     if (version !== storeVersion) return;
+    if (!$('#store').hidden && !games.disabled) {
+      credits = points;
+      updateBalance();
+    }
     $('#storeBalance').textContent = points + ' saved account points';
     $('#buy').disabled = points < 100;
     renderOrders($('#myOrders'),orders,false);
@@ -795,7 +854,7 @@ async function refreshStore() {
 $('#buy').onclick = async () => {
   if (!member) return openWallet(false);
   if (busy || !confirm('Spend 100 saved account points on one Dolphin Dollar?')) return;
-  busy = true;
+  games.disabled = busy = true;
   $('#buy').disabled = true;
   $('#storeMessage').textContent = 'Placing order…';
   try {
@@ -804,7 +863,7 @@ $('#buy').onclick = async () => {
   } catch (error) {
     $('#storeMessage').textContent = error.message + ' Check your orders before retrying.';
   } finally {
-    busy = false;
+    games.disabled = busy = false;
     await refreshStore();
   }
 };
@@ -818,8 +877,8 @@ async function panel() {
   $('#transfer').hidden = true;
   $('#userLabel').hidden = $('#username').disabled = $('#register').hidden = $('#terms').hidden = managing;
   $('#recipient').hidden = !managing;
-  $('#notice').hidden = managing;
-  $('#submitPoints').textContent = managing ? 'Add points' : 'Use points for play';
+  $('#points').textContent = '';
+  $('#submitPoints').textContent = 'Add points';
   $('#amount').value = '';
   if (!session) return;
   if (managing) {
@@ -832,17 +891,23 @@ async function panel() {
     }
     $('#points').textContent = 'Select an account to credit.';
   } else {
-    const {points} = await requestPoints('balance',{},member);
+    const {points,hand} = await requestPoints('balance',{},member);
+    credits = points;
+    if (hand) {
+      selectGame($('[data-game="blackjack"]'));
+      displayAccountHand(hand);
+    } else updateBalance();
     $('#points').textContent = points + ' account points';
-    $('#amount').max = Math.min(points,1000000);
+    return;
   }
   if (managing) $('#amount').max = 1000000;
   $('#transfer').hidden = false;
 }
 function openWallet(isAdmin) {
-  if (games.disabled || busy) return;
+  if (games.disabled || busy || requesting) return;
   managing = isAdmin;
   wallet.showModal();
+  $('#points').textContent = '';
   $('#signin').hidden = $('#transfer').hidden = $('#logout').hidden = true;
   $('#walletTitle').textContent = managing ? 'Admin panel' : 'Player account';
   runRequest(async () => {
@@ -889,14 +954,10 @@ $('#transfer').onsubmit = event => {
   runRequest(async () => {
     const amount = $('#amount').valueAsNumber;
     const name = $('#players').value;
-    const {points} = await requestPoints(managing ? 'grant' : 'play',{amount,name},managing ? admin : member);
-    if (!managing) {
-      credits += amount;
-      updateBalance();
-    }
+    const {points} = await requestPoints('grant',{amount,name},admin);
     await panel();
-    if (managing) $('#players').value = name;
-    $('#feedback').textContent = managing ? name+' now has '+points+' points.' : amount+' play credits added.';
+    $('#players').value = name;
+    $('#feedback').textContent = name+' now has '+points+' points.';
   });
 };
 $('#logout').onclick = () => runRequest(async () => {
