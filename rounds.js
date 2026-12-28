@@ -1,3 +1,4 @@
+const prizeAt = require('./prize-wheel');
 const { randomInt, randomUUID } = require('node:crypto');
 
 function check(condition, message = 'Invalid bet.') {
@@ -56,7 +57,7 @@ function resolve(body, points, hand) {
     return blackjack(body,hand,points);
   }
   check(Number.isSafeInteger(amount) && amount > 0 && amount <= points,'Check your bet and available points.');
-  const maxReturn = new Map([['roulette',2],['slots',30],['racing',4],['plinko',12],['blackjack',4]]);
+  const maxReturn = new Map([['roulette',2],['slots',30],['prize',3],['racing',4],['plinko',12],['blackjack',4]]);
   check(maxReturn.has(game));
   check(points + amount * (maxReturn.get(game)-1) <= 1e9,'Lower your bet to fit the account limit.');
   const pay = (multiplier,result) => ({delta:amount*(multiplier-1),result});
@@ -73,6 +74,10 @@ function resolve(body, points, hand) {
       const stops = Array.from({length:3},()=>randomInt(7));
       const distinct = new Set(stops).size;
       return pay(distinct === 1 ? (stops[0] === 6 ? 30 : 6) : distinct === 2 ? 2 : 0,{stops});
+    }
+    case 'prize': {
+      const stop = randomInt(100);
+      return pay(prizeAt(stop),{stop});
     }
     case 'racing': {
       check([0,1,2,3].includes(choice));

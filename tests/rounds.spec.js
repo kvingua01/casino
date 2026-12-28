@@ -46,6 +46,9 @@ test('signed-in games settle against the same saved points',async ({page,request
   await page.click('[data-game=plinko]');
   const {steps} = await action('#plinko button[type=submit]');
   await verify(5*([12,4.5,2,.2,0,.2,2,4.5,12][steps.filter(Boolean).length]-1));
+  await page.click('[data-game=prize]');
+  const {stop} = await action('#prize button');
+  await verify(5*(require('../prize-wheel')(stop)-1));
   await page.click('[data-game=racing]');
   await page.fill('#racing input','5');
   const {winner} = await action('#racing button');

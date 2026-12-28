@@ -7,6 +7,7 @@ require("./accounts")(app);
 app.get(["/", "/color-bet"], (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
+app.get("/prize-wheel.js", (_req,res) => res.sendFile(path.join(__dirname,"prize-wheel.js")));
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
 const port = process.env.PORT || 8080;

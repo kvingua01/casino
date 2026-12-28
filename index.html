@@ -78,15 +78,18 @@ form{padding:12px}
 #pins .landed{stroke:white;stroke-width:4}
 #racing{background:linear-gradient(#186046,#073127)}
 #pick{width:50%;padding:10px 4px;background:#092d25;color:white;border:1px solid #dac086;border-radius:9px;font:inherit}
-#track{background:repeating-linear-gradient(90deg,#528544 0 35px,#477d39 35px 70px);border-block:3px solid ivory;position:relative}
-#track:before{content:"";position:absolute;right:0;height:100%;width:12px;background:conic-gradient(white 25%,black 0 50%,white 0 75%,black 0) 0 0/12px 12px}
-.lane{border-bottom:1px dashed #fff9;height:64px;position:relative;text-align:left}
-.lane b{font-size:12px;padding:2px 6px;background:#102319ba;border-radius:4px}
-.lane.champion{background:#ffe15550;outline:2px solid gold}
-.runner{position:absolute;bottom:0;left:0;font-size:32px;width:42px;line-height:40px;transform:scaleX(-1)}
-.lane.run .runner{animation:gallop .24s alternate infinite}
-@keyframes gallop{to{transform:translateY(-4px) scaleX(-1) rotate(6deg)}}
-@media(prefers-reduced-motion:reduce){.lane.run .runner{animation:none}}
+#roster,#odds{display:grid;gap:6px;margin-top:10px}
+#roster{grid-template-columns:repeat(2,1fr)}
+.lane{padding:5px;border-radius:8px;text-align:left;font-size:14px}
+.lane b{display:inline-block;text-align:center;width:24px;line-height:24px;border-radius:50%;border:1px solid ivory}
+.lane.champion{background:#ffe15540;outline:2px solid gold}
+@media(prefers-reduced-motion:no-preference){
+  .running .legs{transform-box:fill-box;transform-origin:center;animation:gallop .13s alternate infinite}
+  @keyframes gallop{to{transform:scaleX(.65) skewX(18deg)}}
+}
+#prize{background:radial-gradient(ellipse at top,#542459,#191735 72%)}
+#odds{grid-template-columns:repeat(5,1fr);font-size:14px}
+#odds span{text-align:center;padding:6px 0;border-radius:8px}
 .falling{filter:drop-shadow(0 0 5px var(--glow))}
 #plinko button.cooling{background:linear-gradient(90deg,#ffc251,#ffe299) left/0% 100% no-repeat #a6b2c7;opacity:1}
 @media(prefers-reduced-motion:no-preference){
@@ -121,6 +124,7 @@ form{padding:12px}
 <button data-game="blackjack">Blackjack</button>
 <button data-game="slots">Slots</button>
 <button data-game="plinko">Plinko</button>
+<button data-game="prize">Prize Wheel</button>
 <button data-game="racing">Horse Racing</button>
 <button data-game="store">Gift Store</button>
 </fieldset>
@@ -195,8 +199,54 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
 </fieldset>
 <small>Each bounce goes left or right. Multipliers include your bet.</small>
 </form>
+<form id="prize" class="extra" hidden>
+  <svg viewBox="-200 -207 400 400" role="img" aria-label="Prize wheel with a fixed gold pointer at the top">
+    <defs>
+      <linearGradient id="goldRim" x2=".4" y2="1">
+        <stop stop-color="#fff9c4"/><stop offset=".48" stop-color="#bc7320"/><stop offset=".8" stop-color="#ffe99a"/><stop offset="1" stop-color="#a65b16"/>
+      </linearGradient>
+    </defs>
+    <circle r="190" fill="url(#goldRim)"/>
+    <circle r="183" fill="#281b39" stroke="#fff1b1" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/>
+    <g id="rotor"></g>
+    <circle r="34" fill="url(#goldRim)"/><circle r="27" fill="#301f42"/>
+    <path fill="#ffe6a3" d="M0 -21 6 -6 21 0 6 6 0 21 -6 6 -21 0 -6 -6Z"/>
+    <path d="M-16 -201H16L0 -155Z" fill="#ffdb70" stroke="#482619" stroke-width="3"/>
+  </svg>
+  <div id="odds"></div>
+  <p role="status">Pick your bet and spin</p>
+  <fieldset>
+    <label class="row">Bet amount<input type="number" min="1" max="100" value="5" required inputmode="numeric"></label>
+    <button>Spin prize wheel</button>
+  </fieldset>
+  <small>Returns include your bet. Multipliers below 1× lose points.</small>
+</form>
 <form id="racing" class="extra" hidden>
-<div id="track"></div>
+<svg id="track" viewBox="0 0 640 410" role="img" aria-label="Four horses racing one clockwise lap to the checkered finish line">
+  <defs>
+    <pattern id="turf" width="64" height="64" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="64" height="64" fill="#236646"/><rect width="32" height="64" fill="#28714b"/>
+    </pattern>
+    <pattern id="checker" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#fff"/><path d="M0 0h8v8H0z M8 8h8v8H8z" fill="#17202d"/>
+    </pattern>
+    <linearGradient id="sand" x2="0" y2="1">
+      <stop stop-color="#b57a49"/><stop offset=".5" stop-color="#e4ae71"/><stop offset="1" stop-color="#bc7d47"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="410" rx="32" fill="url(#turf)"/>
+  <rect x="12" y="12" width="616" height="386" rx="193" fill="url(#sand)" stroke="#fff4cf" stroke-width="6"/>
+  <rect x="148" y="148" width="344" height="114" rx="57" fill="url(#turf)" stroke="#fff4cf" stroke-width="6"/>
+  <g id="rails" fill="none" stroke="#fff4cf" stroke-width="2" stroke-dasharray="8 8"/>
+  <rect x="312" y="15" width="16" height="130" fill="url(#checker)"/>
+  <g fill="#ffeab3" text-anchor="middle">
+    <text x="320" y="200" font-family="Georgia" font-weight="bold" font-size="30">Derby Park</text>
+    <text x="320" y="233" font-size="17" letter-spacing="4">ONE LAP</text>
+  </g>
+  <g id="runners"/>
+</svg>
+<div id="roster"></div>
+
 <p role="status">Pick your horse</p>
 <fieldset>
 <label class="row">Horse<select id="pick"></select></label>
@@ -243,6 +293,7 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
   </div>
   <button id="logout" hidden>Sign out</button>
 </dialog>
+<script src="/prize-wheel.js"></script>
 <script>
 const $ = selector => document.querySelector(selector);
 const wheel = $('canvas'), ctx = wheel.getContext('2d');
@@ -670,32 +721,90 @@ async function dropBall(steps) {
 }
 
 const horses = ['Copper','Moonbeam','Jet','Wild Rose'];
+const silks = ['#c32933','#2556c5','#292432','#962799'];
+for (let i=1;i<4;i++) {
+  const inset = 12+34*i;
+  $('#rails').insertAdjacentHTML('beforeend',
+    `<rect x="${inset}" y="${inset}" width="${640-2*inset}" height="${410-2*inset}" rx="${205-inset}"/>`);
+}
 const lanes = horses.map((name,i) => {
   $('#pick').add(new Option(name,i));
   const lane = document.createElement('div');
   lane.className = 'lane';
-  lane.innerHTML = '<b>'+(i+1)+' · '+name+'</b><span class="runner" aria-hidden="true">🏇</span>';
-  $('#track').append(lane);
-  return lane;
+  lane.innerHTML = `<b style="background:${silks[i]}">${i+1}</b> ${name}`;
+  $('#roster').append(lane);
+  const r = 176-34*i;
+  const y = 205-r;
+  const coat = ['#813b1e','#eee2cf','#28202b','#bd652d'][i];
+  $('#runners').insertAdjacentHTML('beforeend',`
+    <path fill="none" d="M320 ${y} H435 a${r} ${r} 0 0 1 0 ${2*r} H205 a${r} ${r} 0 0 1 0 ${-2*r} Z"/>
+    <g class="runner" transform="translate(320 ${y})">
+      <path class="legs" d="M-8 -6l-12 -4m12 16 -8 4M7 -6l9 -4M7 6l13 4" stroke="#412521" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-10 0Q-20 -6 -29 2L-12 3" fill="#29171b"/>
+      <ellipse rx="17" ry="9" fill="${coat}" stroke="#3e2519"/>
+      <path d="M8 -6L17 -7 15 -4 24 -3 24 3 15 4 17 7 8 6" fill="${coat}" stroke="#3e2519"/>
+      <circle r="12" fill="${silks[i]}" stroke="white" stroke-width="2"/>
+      <text text-anchor="middle" y="6" font-size="17" font-weight="900" fill="white">${i+1}</text>
+    </g>`);
+  const runner = $('#runners').lastElementChild;
+  const path = runner.previousElementSibling;
+  return {lane,runner,path,number:runner.querySelector("text"),length:path.getTotalLength()};
 });
 
 async function race(round) {
   const winner = round?.winner ?? Math.floor(Math.random()*horses.length);
-  const times = lanes.map((lane,i) => {
-    lane.className = 'lane run';
+  const times = lanes.map(({lane},i) => {
+    lane.classList.remove('champion');
     return i === winner ? 1 : 1.03 + Math.random()*0.18;
   });
   const phases = lanes.map(() => Math.random()*Math.PI*2);
+  $('#track').classList.add('running');
   await animateRound(4800, t => {
-    lanes.forEach((lane,i) => {
+    lanes.forEach(({runner,path,number,length},i) => {
       const p = t/times[i];
-      const distance = p + 0.16*p*(1-p)*Math.sin(10*p+phases[i]);
-      lane.lastElementChild.style.left = 'calc('+distance*100+'% - '+distance*42+'px)';
+      const distance = length*(p + 0.16*p*(1-p)*Math.sin(10*p+phases[i]));
+      const {x,y} = path.getPointAtLength(distance);
+      const next = path.getPointAtLength(distance+1);
+      const angle = Math.atan2(next.y-y,next.x-x)*180/Math.PI;
+      number.setAttribute('transform','rotate('+(-angle)+')');
+      runner.setAttribute('transform',`translate(${x} ${y}) rotate(${angle})`);
     });
   });
-  lanes.forEach(lane => lane.classList.remove('run'));
-  lanes[winner].classList.add('champion');
+  $('#track').classList.remove('running');
+  lanes[winner].lane.classList.add('champion');
   return [horses[winner]+' wins', winner === $('#pick').selectedIndex ? 4 : 0];
+}
+
+let startStop = 0;
+const rimPoint = degrees => {
+  const radians = degrees*Math.PI/180;
+  return [175*Math.sin(radians),-175*Math.cos(radians)].join(' ');
+};
+for (const {weight,multiplier,color} of prizeSectors) {
+  const start = startStop*3.6;
+  const end = (startStop+weight)*3.6;
+  const mid = (start+end)/2;
+  $('#rotor').insertAdjacentHTML('beforeend',`
+    <path d="M0 0 L${rimPoint(start)} A175 175 0 0 1 ${rimPoint(end)} Z" fill="${color}" stroke="#ffe2a0" stroke-width="2"/>
+    <text transform="rotate(${mid}) translate(0 -120) rotate(${-mid})" text-anchor="middle" y="9" font-size="28" font-weight="bold" fill="white">${multiplier}×</text>`);
+  $('#odds').insertAdjacentHTML('beforeend',`<span style="background:${color}"><b>${multiplier}×</b><br>${weight}%</span>`);
+  startStop += weight;
+}
+const sectorLabels = [...document.querySelectorAll('#rotor text')].map(label => label.transform.baseVal.getItem(2));
+const labelAngles = sectorLabels.map(rotation => rotation.angle);
+let prizeAngle = 0;
+async function spinPrize(round) {
+  const stop = round?.stop ?? Math.floor(Math.random()*100);
+  const target = 360 - (stop+0.5)*3.6;
+  const travel = 1440 + (target-prizeAngle+360)%360;
+  await animateRound(3200, t => {
+    const angle = prizeAngle+travel*(1-(1-t)**3);
+    $('#rotor').setAttribute('transform','rotate('+angle+')');
+    sectorLabels.forEach((rotation,i) => rotation.setRotate(labelAngles[i]-angle,0,0));
+  });
+  prizeAngle = target;
+  const multiplier = prizeAt(stop);
+  return [multiplier+'×',multiplier];
 }
 
 function setupRound(form, play) {
@@ -707,8 +816,8 @@ function setupRound(form, play) {
     if (games.disabled || !input.validity.valid) return;
     const amount = input.valueAsNumber;
     games.disabled = field.disabled = true;
-    status.textContent = 'Off they go!';
-    const round = member && await accountRound({game:'racing',amount,choice:$('#pick').selectedIndex});
+    status.textContent = form.id === 'racing' ? 'Off they go!' : 'Spinning…';
+    const round = member && await accountRound({game:form.id,amount,choice:$('#pick').selectedIndex});
     if (member && !round) {
       field.disabled = false;
       status.textContent = '';
@@ -718,7 +827,7 @@ function setupRound(form, play) {
     const change = Math.round(amount * (multiplier - 1) * 10) / 10;
     credits = round?.points ?? (credits + change);
     if (change > 0) celebrate();
-    status.textContent = label+' · '+(change === 0 ? 'Bet returned' : change > 0 ? 'Won '+change : 'Lost '+amount);
+    status.textContent = label+' · '+(change === 0 ? 'Bet returned' : change > 0 ? 'Won '+change : 'Lost '+Math.abs(change));
     field.disabled = false;
     updateBalance();
   };
@@ -749,6 +858,7 @@ plinko.onsubmit = async event => {
   status.textContent = label + ' · ' + result + (inFlight ? ' · In play · ' + inFlight : '');
 };
 setupRound($('#racing'), race);
+setupRound($('#prize'), spinPrize);
 const wallet = $('#wallet');
 let member = null;
 let admin = null;
