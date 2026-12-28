@@ -139,6 +139,8 @@ test("Plinko background dots continue the staggered peg rows", async ({page}) =>
   await page.goto("/color-bet?game=plinko");
   await expect(page.locator("#pins circle")).toHaveCount(36);
   await expect(page.locator("#stardust circle")).toHaveCount(32);
+  await expect(page.locator("#stardust")).toHaveCSS("opacity", "1");
+  await expect(page.locator('#plinko circle[r="5"][fill="#a0e3ff"]')).toHaveCount(68);
   for (let row = 0; row < 8; row++) {
     const xs = await page.locator(`#plinko circle[cy="${42 + row*32}"]`).evaluateAll(
       dots => dots.map(dot => dot.cx.baseVal.value).sort((a,b) => a-b)
