@@ -38,5 +38,13 @@ test("Only the admin can grant saved points to a zero-balance player", async ({p
   await page.click('#account');
   await expect(page.locator('#points')).toHaveText('25 account points');
   await expect(page.locator('#transfer')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#account')).toContainText(name);
   await expect(page.locator('#balance')).toHaveText('25');
+  await page.click('#account');
+  await page.click('#logout');
+  await expect(page.locator('#account')).toHaveText('Account');
+  await page.reload();
+  await expect(page.locator('#balance')).toHaveText('100');
+  await expect(page.locator('#account')).toHaveText('Account');
 });

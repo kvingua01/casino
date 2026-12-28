@@ -56,7 +56,7 @@ test('signed-in games settle against the same saved points',async ({page,request
     expect(hand.dealer[1]).toBeNull();
     expect((await balance()).points).toBeCloseTo(points-10);
     await page.reload();
-    await login();
+    await expect(page.locator('#account')).toContainText(name);
     const id = hand.id;
     hand = await action('#stand');
     expect((await post('round',{game:'blackjack',action:'stand',id},player)).status()).toBe(409);

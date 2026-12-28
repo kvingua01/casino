@@ -760,7 +760,7 @@ async function requestPoints(action, body = {}, session = null) {
     body:JSON.stringify(body)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Request failed');
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Request failed'), {status:response.status});
   return result;
 }
 let requesting = false;
@@ -868,6 +868,17 @@ $('#buy').onclick = async () => {
   }
 };
 $('#refreshStore').onclick = refreshStore;
+async function syncPlayer(session) {
+  const {points,hand} = await requestPoints('balance',{},session);
+  member = session;
+  $('#account').textContent = member.name + ' · Points';
+  $('#roundError').textContent = '';
+  credits = points;
+  if (hand) {
+    selectGame($('[data-game="blackjack"]'));
+    displayAccountHand(hand);
+  } else updateBalance();
+}
 async function panel() {
   const session = managing ? admin : member;
   $('#feedback').textContent = '';
@@ -891,13 +902,8 @@ async function panel() {
     }
     $('#points').textContent = 'Select an account to credit.';
   } else {
-    const {points,hand} = await requestPoints('balance',{},member);
-    credits = points;
-    if (hand) {
-      selectGame($('[data-game="blackjack"]'));
-      displayAccountHand(hand);
-    } else updateBalance();
-    $('#points').textContent = points + ' account points';
+    await syncPlayer(member);
+    $('#points').textContent = credits + ' account points';
     return;
   }
   if (managing) $('#amount').max = 1000000;
@@ -920,14 +926,17 @@ function openWallet(isAdmin) {
 $('#account').onclick = () => openWallet(false);
 wallet.oncancel = event => { if (busy) event.preventDefault(); };
 $('#dismiss').onclick = () => wallet.close();
-wallet.onclose = () => {
-  $('#giftAdmin').hidden = true;
-  $('#giftList').replaceChildren();
+function syncShop() {
   if (member) {
     $('#history').hidden = false;
     $('#buy').textContent = 'Buy for 100 points';
     if (!$('#store').hidden) refreshStore();
   }
+}
+wallet.onclose = () => {
+  $('#giftAdmin').hidden = true;
+  $('#giftList').replaceChildren();
+  syncShop();
   $('#signin').reset();
   if (admin) requestPoints('logout',{},admin).catch(()=>{});
   admin = null;
@@ -942,6 +951,8 @@ $('#signin').onsubmit = event => {
     if (managing) admin = session;
     else {
       member = session;
+      try { sessionStorage.setItem('casino.player',JSON.stringify(session)); }
+      catch { $('#roundError').textContent = 'Browser storage unavailable. Refreshing will sign you out.'; }
       credits = 0;
       $('#account').textContent = member.name + ' · Points';
       updateBalance();
@@ -965,8 +976,34 @@ $('#logout').onclick = () => runRequest(async () => {
   try { await requestPoints('logout',{},session); }
   finally {
     if (managing) { admin = null; wallet.close(); }
-    else location.reload();
+    else {
+      try { sessionStorage.removeItem('casino.player'); }
+      finally { location.reload(); }
+    }
   }
 });
+async function restorePlayer() {
+  let saved;
+  try { saved = sessionStorage.getItem('casino.player'); } catch { return; }
+  if (!saved) return;
+  document.body.inert = true;
+  $('#balance').textContent = '…';
+  try {
+    const session = JSON.parse(saved);
+    await syncPlayer(session);
+    syncShop();
+  } catch (error) {
+    if (error.status === 401 || error instanceof SyntaxError) {
+      sessionStorage.removeItem('casino.player');
+      $('#roundError').textContent = 'Session expired. Sign in again.';
+    } else {
+      $('#roundError').textContent = 'Could not restore your account. Refresh to retry or sign in again.';
+    }
+    updateBalance();
+  } finally {
+    document.body.inert = false;
+  }
+}
+restorePlayer();
 </script>
 </html>

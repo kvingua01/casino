@@ -20,7 +20,7 @@ Use Node 22.13 or newer, a single Railway replica, and a persistent volume mount
 
 Create a nickname and unique password under Account. New accounts start at zero. Select Plinko, then click the P in the page heading to open admin sign-in. Select a player and add whole points. Close the panel to end admin access. Admin sessions expire after five minutes and player sessions after one hour. Reopen Account to refresh the balance.
 
-Signed-in players bet whole account points directly. The server settles each round against the saved balance, including fractional Plinko returns. Blackjack reserves the stake at deal time. Sign in again to resume an unfinished hand. Guest play stays separate. Points have no cash value.
+Signed-in players bet whole account points directly. The server settles each round against the saved balance, including fractional Plinko returns. Blackjack reserves the stake at deal time. Refreshing the same tab restores your active player session and unfinished hand. Sign out on shared devices. Server restarts and session expiry require signing in again. Guest play stays separate. Points have no cash value.
 
 ## Gift Store
 
