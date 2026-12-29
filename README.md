@@ -9,6 +9,7 @@ Run with Node.js 22.13 or newer. Install with `npm ci` and start with `npm start
 | Slots | `/?game=slots` |
 | Plinko | `/?game=plinko` |
 | Prize Wheel | `/?game=prize` |
+| Tower Climb | `/?game=bridge` |
 | Horse Racing | `/?game=racing` |
 
 Prize Wheel returns include the stake. The odds are 35% for 0.2×, 32% for 0.5×, 18% for 1.5×, 10% for 2× and 5% for 3×. The expected return is 85%. Horse Racing runs one lap with four equally likely winners.
@@ -30,3 +31,7 @@ Signed-in players bet whole account points directly. The server settles each rou
 Sign in and open Gift Store to buy one Dolphin Dollar for 100 saved account points. Signed-in winnings count toward gifts. Guest credits cannot be redeemed. Confirming a purchase deducts the points and records a pending order together in SQLite. Players can refresh My purchases to see their own receipts.
 
 For fulfillment, open Plinko and click the P in its heading. Sign in as admin and look under Gift purchases. Pending orders appear first. Check the username and order number, give the player their gift, then select Mark delivered. Refresh gifts to check for new purchases. Delivery is manual. The store uses the existing points database and adds the gifts table on startup.
+
+## Tower Climb
+
+Choose a stake and start the climb. Before stepping, cancel to recover the stake. One panel per row holds, with an independent 50% chance of success. Collect after a safe step or continue to the next row. Total returns including the stake are 1.8×, 3.6×, 7.2×, 14.4× and 28.8×. The summit automatically pays. A fall forfeits the stake and any uncollected return. Signed-in climbs resume on refresh. Guests use temporary credits.

@@ -1,3 +1,4 @@
+const {bridgeMove,bridgeRates} = require('./bridge');
 const prizeAt = require('./prize-wheel');
 const { randomInt, randomUUID } = require('node:crypto');
 
@@ -11,6 +12,7 @@ function total(cards) {
 }
 
 function visible(hand) {
+  if (hand.game === 'bridge') return hand;
   const {player,dealer,wager,id} = hand;
   return {player,dealer:[dealer[0],null],wager,id,playing:true};
 }
@@ -52,16 +54,21 @@ function blackjack(body, hand, points) {
 
 function resolve(body, points, hand) {
   const {game,amount,choice,mode} = body;
+  if (hand?.game === 'bridge') {
+    check(game === 'bridge','Finish your saved climb first.');
+    return bridgeMove(hand,body,()=>randomInt(2),randomUUID);
+  }
   if (hand) {
     check(game === 'blackjack','Finish your saved blackjack hand first.');
     return blackjack(body,hand,points);
   }
   check(Number.isSafeInteger(amount) && amount > 0 && amount <= points,'Check your bet and available points.');
-  const maxReturn = new Map([['roulette',2],['slots',30],['prize',3],['racing',4],['plinko',12],['blackjack',4]]);
+  const maxReturn = new Map([['bridge',bridgeRates.at(-1)/10],['roulette',2],['slots',30],['prize',3],['racing',4],['plinko',12],['blackjack',4]]);
   check(maxReturn.has(game));
   check(points + amount * (maxReturn.get(game)-1) <= 1e9,'Lower your bet to fit the account limit.');
   const pay = (multiplier,result) => ({delta:amount*(multiplier-1),result});
   switch (game) {
+    case 'bridge': return bridgeMove(null,body,()=>randomInt(2),randomUUID);
     case 'blackjack': return blackjack(body,null,points);
     case 'roulette': {
       check([0,1].includes(choice) || (mode !== 'even' && choice === 2));
@@ -111,7 +118,7 @@ module.exports = function rounds(api,db,denied) {
       const points = Math.round((start + delta)*10)/10;
       db.prepare('UPDATE players SET points=? WHERE name=?').run(points,name);
       if (hand) db.prepare('INSERT OR REPLACE INTO hands VALUES(?,?)').run(name,JSON.stringify(hand));
-      else if (req.body.game === 'blackjack') db.prepare('DELETE FROM hands WHERE name=?').run(name);
+      else if (['blackjack','bridge'].includes(req.body.game)) db.prepare('DELETE FROM hands WHERE name=?').run(name);
       response = {...result,points};
       db.exec('COMMIT');
     } catch (err) {

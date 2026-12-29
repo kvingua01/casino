@@ -139,7 +139,7 @@ module.exports = function accounts(app) {
       return res.status(400).json({error:"Enter a whole amount from 1 to 1,000,000."});
     const row = db.prepare(`UPDATE players SET points=round(points+?,1)
       WHERE name=? AND points+? BETWEEN 0 AND 1000000000 AND points+?+coalesce(
-        (SELECT 4*json_extract(state,'$.wager') FROM hands WHERE hands.name=players.name),0
+        (SELECT (CASE WHEN json_extract(state,'$.game')='bridge' THEN 28.8 ELSE 4 END)*json_extract(state,'$.wager') FROM hands WHERE hands.name=players.name),0
       ) <= 1000000000 RETURNING points`)
       .get(amount,name,amount,amount);
     if (!row) return res.status(409).json({error:"Check the account and point limit."});
