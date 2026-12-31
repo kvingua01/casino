@@ -86,7 +86,6 @@ form{padding:12px}
   .running .legs{transform-box:fill-box;transform-origin:center;animation:gallop .13s alternate infinite}
   @keyframes gallop{to{transform:scaleX(.65) skewX(18deg)}}
 }
-#prize{background:radial-gradient(ellipse at top,#542459,#191735 72%)}
 .falling{filter:drop-shadow(0 0 5px var(--glow))}
 #plinko button.cooling{background:linear-gradient(90deg,#ffc251,#ffe299) left/0% 100% no-repeat #a6b2c7;opacity:1}
 @media(prefers-reduced-motion:no-preference){
@@ -139,7 +138,6 @@ form{padding:12px}
 <button data-game="blackjack">Blackjack</button>
 <button data-game="slots">Slots</button>
 <button data-game="plinko">Plinko</button>
-<button data-game="prize">Prize Wheel</button>
 <button data-game="bridge">Tower Climb</button>
 <button data-game="racing">Horse Racing</button>
 <button data-game="store" hidden>Gift Store</button>
@@ -214,27 +212,6 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
 <button type="submit">Drop ball</button>
 </fieldset>
 <small>Each bounce goes left or right. Multipliers include your bet.</small>
-</form>
-<form id="prize" class="extra" hidden>
-  <svg viewBox="-200 -207 400 400" role="img" aria-label="Prize wheel with a fixed gold pointer at the top">
-    <defs>
-      <linearGradient id="goldRim" x2=".4" y2="1">
-        <stop stop-color="#fff9c4"/><stop offset=".48" stop-color="#bc7320"/><stop offset=".8" stop-color="#ffe99a"/><stop offset="1" stop-color="#a65b16"/>
-      </linearGradient>
-    </defs>
-    <circle r="190" fill="url(#goldRim)"/>
-    <circle r="183" fill="#281b39" stroke="#fff1b1" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/>
-    <g id="rotor"></g>
-    <circle r="34" fill="url(#goldRim)"/><circle r="27" fill="#301f42"/>
-    <path fill="#ffe6a3" d="M0 -21 6 -6 21 0 6 6 0 21 -6 6 -21 0 -6 -6Z"/>
-    <path d="M-16 -201H16L0 -155Z" fill="#ffdb70" stroke="#482619" stroke-width="3"/>
-  </svg>
-  <p role="status">Pick your bet and spin</p>
-  <fieldset>
-    <label class="row">Bet amount<input type="number" min="1" max="100" value="5" required inputmode="numeric"></label>
-    <button>Spin prize wheel</button>
-  </fieldset>
-  <small>Returns include your bet. Multipliers below 1× lose points.</small>
 </form>
 <form id="bridge" class="extra" hidden>
   <div class="skywalk">
@@ -323,7 +300,6 @@ Wins pay even money, including blackjack. Ties return your bet. Double doubles y
   <button id="logout" hidden>Sign out</button>
 </dialog>
 <script src="/bridge.js"></script>
-<script src="/prize-wheel.js"></script>
 <script>
 const $ = selector => document.querySelector(selector);
 const wheel = $('canvas'), ctx = wheel.getContext('2d');
@@ -871,37 +847,6 @@ async function race(round) {
   return [horses[winner]+' wins', winner === $('#pick').selectedIndex ? 4 : 0];
 }
 
-const sectorAngle = 360 / prizeSectors.length;
-const rimPoint = degrees => {
-  const radians = degrees*Math.PI/180;
-  return [175*Math.sin(radians),-175*Math.cos(radians)].join(' ');
-};
-for (const [i,{multiplier,color}] of prizeSectors.entries()) {
-  const start = i*sectorAngle;
-  const end = start+sectorAngle;
-  const mid = (start+end)/2;
-  $('#rotor').insertAdjacentHTML('beforeend',`
-    <path d="M0 0 L${rimPoint(start)} A175 175 0 0 1 ${rimPoint(end)} Z" fill="${color}" stroke="#ffe2a0" stroke-width="2"/>
-    <text transform="rotate(${mid}) translate(0 -120) rotate(${-mid})" text-anchor="middle" y="9" font-size="28" font-weight="bold" fill="white">${multiplier.toFixed(1)}×</text>`);
-}
-const sectorLabels = [...document.querySelectorAll('#rotor text')].map(label => label.transform.baseVal.getItem(2));
-const labelAngles = sectorLabels.map(rotation => rotation.angle);
-let prizeAngle = 0;
-async function spinPrize(round) {
-  const stop = round?.stop ?? Math.floor(Math.random()*100);
-  const multiplier = prizeAt(stop);
-  const sector = prizeSectors.findIndex(item => item.multiplier === multiplier);
-  const target = 360 - (sector+0.5)*sectorAngle;
-  const travel = 1440 + (target-prizeAngle+360)%360;
-  await animateRound(3200, t => {
-    const angle = prizeAngle+travel*(1-(1-t)**3);
-    $('#rotor').setAttribute('transform','rotate('+angle+')');
-    sectorLabels.forEach((rotation,i) => rotation.setRotate(labelAngles[i]-angle,0,0));
-  });
-  prizeAngle = target;
-  return [multiplier.toFixed(1)+'×',multiplier];
-}
-
 function setupRound(form, play) {
   const field = form.querySelector('fieldset');
   const input = form.querySelector('input');
@@ -911,7 +856,7 @@ function setupRound(form, play) {
     if (games.disabled || !input.validity.valid) return;
     const amount = input.valueAsNumber;
     games.disabled = field.disabled = true;
-    status.textContent = form.id === 'racing' ? 'Off they go!' : 'Spinning…';
+    status.textContent = 'Off they go!';
     const round = member && await accountRound({game:form.id,amount,choice:$('#pick').selectedIndex});
     if (member && !round) {
       field.disabled = false;
@@ -953,7 +898,6 @@ plinko.onsubmit = async event => {
   status.textContent = label + ' · ' + result + (inFlight ? ' · In play · ' + inFlight : '');
 };
 setupRound($('#racing'), race);
-setupRound($('#prize'), spinPrize);
 const wallet = $('#wallet');
 let member = null;
 let admin = null;

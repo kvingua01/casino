@@ -8,11 +8,10 @@ Run with Node.js 22.13 or newer. Install with `npm ci` and start with `npm start
 | Blackjack | `/?game=blackjack` |
 | Slots | `/?game=slots` |
 | Plinko | `/?game=plinko` |
-| Prize Wheel | `/?game=prize` |
 | Tower Climb | `/?game=bridge` |
 | Horse Racing | `/?game=racing` |
 
-Prize Wheel returns include the stake. The odds are 35% for 0.2×, 32% for 0.5×, 18% for 1.5×, 10% for 2× and 5% for 3×. The expected return is 85%. Horse Racing runs one lap with four equally likely winners.
+Horse Racing runs one lap with four equally likely winners.
 
 The alternative path `/color-bet` accepts the same parameters. Default roulette and `/?mode=zero` give 47.5% red, 47.5% black and 5% green. Use `/?mode=even` for equal red and black chances without green.
 
